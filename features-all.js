@@ -83,7 +83,7 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
-  var v = '20261202c';
+  var v = '20261202d';
   ['mesh-builder.js','fittings-kb.js','fittings-dims.js','iso-reader.js','mto-engine.js','ai-assist.js','pipe-domain.js','v3-piping.js','ocr-sheet.js','iso-place3d.js','ready3d.js','panorama-reader.js','iso-learn.js','fitup-kb.js'].forEach(function (f) {
     loadScript(f + '?v=' + v);
   });
