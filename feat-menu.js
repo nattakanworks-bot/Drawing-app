@@ -1,41 +1,11 @@
 /*! feat-menu.js — จัดปุ่ม data-feat เป็นหมวดหมู่ ลดความรกของแถบ */
 (function () {
   var CATEGORIES = [
-    {
-      id: 'file',
-      th: 'ไฟล์',
-      en: 'File',
-      icon: '📁',
-      feats: ['dwg', 'cloud']
-    },
-    {
-      id: 'read',
-      th: 'อ่านแบบ',
-      en: 'Read',
-      icon: '🔤',
-      feats: ['ocr', 'ocrsheet', 'pano', 'iso', 'mto', 'ai']
-    },
-    {
-      id: 'pipe',
-      th: 'ท่อ / Fitting',
-      en: 'Pipe',
-      icon: '🔩',
-      feats: ['fitting', 'fitdims', 'pipe', 'symbol']
-    },
-    {
-      id: 'v3',
-      th: '3D / โมเดล',
-      en: '3D',
-      icon: '🧊',
-      feats: ['mesh3d', 'v3pipe', 'isoplace', 'ready3d', 'glb', 'ar']
-    },
-    {
-      id: 'tools',
-      th: 'เครื่องมือ',
-      en: 'Tools',
-      icon: '🛠️',
-      feats: ['check', 'diff', 'layer', 'perf']
-    }
+    { id: 'file', th: 'ไฟล์', en: 'File', icon: '📁', feats: ['dwg', 'cloud'] },
+    { id: 'read', th: 'อ่านแบบ', en: 'Read', icon: '🔤', feats: ['ocr', 'ocrsheet', 'pano', 'iso', 'learn', 'mto', 'ai'] },
+    { id: 'pipe', th: 'ท่อ / Fitting', en: 'Pipe', icon: '🔩', feats: ['fitting', 'fitdims', 'pipe', 'symbol'] },
+    { id: 'v3', th: '3D / โมเดล', en: '3D', icon: '🧊', feats: ['mesh3d', 'v3pipe', 'isoplace', 'ready3d', 'glb', 'ar'] },
+    { id: 'tools', th: 'เครื่องมือ', en: 'Tools', icon: '🛠️', feats: ['check', 'diff', 'layer', 'perf'] }
   ];
 
   var STYLE = [
@@ -85,28 +55,21 @@
     var bar = document.getElementById('featBar');
     if (!bar) return false;
     if (document.getElementById('featCatBar')) return true;
-
     ensureCss();
-
     var wrap = document.createElement('div');
     wrap.id = 'featCatBar';
     wrap.setAttribute('role', 'toolbar');
-    wrap.setAttribute('aria-label', 'หมวดเครื่องมือ');
 
     CATEGORIES.forEach(function (cat) {
       var box = document.createElement('div');
       box.className = 'fcat';
       box.dataset.cat = cat.id;
-
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'fcatBtn';
       btn.innerHTML = cat.icon + ' ' + cat.th + ' <span class="fcatEn" style="opacity:.7;font-weight:500">' + cat.en + '</span> ▾';
-      btn.setAttribute('aria-expanded', 'false');
-
       var panel = document.createElement('div');
       panel.className = 'fcatPanel';
-
       var moved = 0;
       cat.feats.forEach(function (feat) {
         var fb = findFeatButton(feat);
@@ -122,31 +85,21 @@
         panel.appendChild(clone);
         moved++;
       });
-
       if (!moved) return;
-
       btn.addEventListener('click', function (e) {
         e.preventDefault();
         e.stopPropagation();
         var open = box.classList.contains('open');
         closeAll();
-        if (!open) {
-          box.classList.add('open');
-          btn.setAttribute('aria-expanded', 'true');
-        } else {
-          btn.setAttribute('aria-expanded', 'false');
-        }
+        if (!open) box.classList.add('open');
       });
-
       box.appendChild(btn);
       box.appendChild(panel);
       wrap.appendChild(box);
     });
 
     var known = {};
-    CATEGORIES.forEach(function (c) {
-      c.feats.forEach(function (f) { known[f] = true; });
-    });
+    CATEGORIES.forEach(function (c) { c.feats.forEach(function (f) { known[f] = true; }); });
     var orphans = [];
     bar.querySelectorAll('[data-feat]').forEach(function (fb) {
       var f = fb.getAttribute('data-feat');
@@ -184,10 +137,8 @@
 
     bar.parentNode.insertBefore(wrap, bar);
     bar.classList.add('featBarHiddenOriginal');
-
     document.addEventListener('click', function () { closeAll(); });
     wrap.addEventListener('click', function (e) { e.stopPropagation(); });
-
     return true;
   }
 
@@ -196,20 +147,14 @@
     function tryBuild() {
       tries++;
       var n = document.querySelectorAll('#featBar [data-feat]').length;
-      if (n >= 8 || tries > 25) {
-        build();
-        return;
-      }
+      if (n >= 8 || tries > 25) { build(); return; }
       setTimeout(tryBuild, 400);
     }
     tryBuild();
-    setTimeout(function () {
-      if (!document.getElementById('featCatBar')) build();
-    }, 5000);
+    setTimeout(function () { if (!document.getElementById('featCatBar')) build(); }, 5000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
-
   window.FeatMenu = { rebuild: build, categories: CATEGORIES };
 })();
