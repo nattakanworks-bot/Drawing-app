@@ -13,7 +13,7 @@
       th: 'อ่านแบบ',
       en: 'Read',
       icon: '🔤',
-      feats: ['ocr', 'ocrsheet', 'iso', 'mto', 'ai']
+      feats: ['ocr', 'ocrsheet', 'pano', 'iso', 'mto', 'ai']
     },
     {
       id: 'pipe',
@@ -111,10 +111,8 @@
       cat.feats.forEach(function (feat) {
         var fb = findFeatButton(feat);
         if (!fb) return;
-        // clone visual into panel, keep original hidden for handlers that query featBar
         var clone = fb.cloneNode(true);
         clone.classList.add('inCat');
-        // rebind: click clone → click original
         clone.addEventListener('click', function (e) {
           e.preventDefault();
           e.stopPropagation();
@@ -125,7 +123,7 @@
         moved++;
       });
 
-      if (!moved) return; // หมวดว่าง ไม่โชว์
+      if (!moved) return;
 
       btn.addEventListener('click', function (e) {
         e.preventDefault();
@@ -145,7 +143,6 @@
       wrap.appendChild(box);
     });
 
-    // ปุ่มที่ไม่อยู่ในหมวดใด — รวมเป็น "อื่น"
     var known = {};
     CATEGORIES.forEach(function (c) {
       c.feats.forEach(function (f) { known[f] = true; });
@@ -185,7 +182,6 @@
       wrap.appendChild(box);
     }
 
-    // แทรกแถบหมวดก่อน featBar แล้วซ่อนแถบเดิม
     bar.parentNode.insertBefore(wrap, bar);
     bar.classList.add('featBarHiddenOriginal');
 
@@ -196,7 +192,6 @@
   }
 
   function boot() {
-    // รอปุ่มจากสคริปต์อื่นสร้างก่อน
     var tries = 0;
     function tryBuild() {
       tries++;
@@ -208,7 +203,6 @@
       setTimeout(tryBuild, 400);
     }
     tryBuild();
-    // สร้างใหม่ถ้ามีปุ่มเพิ่มทีหลัง
     setTimeout(function () {
       if (!document.getElementById('featCatBar')) build();
     }, 5000);
