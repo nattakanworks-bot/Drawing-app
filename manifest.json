@@ -1,54 +1,83 @@
 {
   "name": "อ่านแบบ 2D·3D·4D",
   "short_name": "อ่านแบบ",
-  "description": "อ่านแบบก่อสร้าง 2D แปลงเป็น 3D และ 4D ใช้งานออฟไลน์",
+  "description": "อ่านแบบก่อสร้าง 2D แปลงเป็น 3D และ 4D ใช้งานออฟไลน์บนมือถือและเดสก์ท็อป",
   "lang": "th",
+  "dir": "ltr",
   "id": "./",
-  "start_url": "./index.html",
+  "start_url": "./index.html?utm_source=pwa",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
   "orientation": "any",
   "background_color": "#f4f6f9",
   "theme_color": "#1565c0",
+  "categories": ["productivity", "utilities", "business"],
+  "prefer_related_applications": false,
+  "launch_handler": {
+    "client_mode": ["navigate-existing", "auto"]
+  },
+  "handle_links": "preferred",
   "icons": [
-    {
-      "src": "icons/apple-touch-icon.png",
-      "sizes": "180x180",
-      "type": "image/png"
-    },
     {
       "src": "icons/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "ถ่ายรูปแบบ",
+      "short_name": "ถ่ายรูป",
+      "description": "เปิดกล้องถ่ายแบบ",
+      "url": "./index.html?action=camera",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "เปิดไฟล์แบบ",
+      "short_name": "เปิดไฟล์",
+      "url": "./index.html?action=open",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     }
   ],
   "file_handlers": [
     {
       "action": "./index.html",
       "accept": {
-        "image/*": [
-          ".jpg",
-          ".jpeg",
-          ".png"
-        ],
-        "application/pdf": [
-          ".pdf"
-        ],
-        "application/dxf": [
-          ".dxf"
-        ]
+        "image/*": [".jpg", ".jpeg", ".png", ".webp"],
+        "application/pdf": [".pdf"],
+        "application/dxf": [".dxf"],
+        "image/vnd.dxf": [".dxf"]
       }
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }
