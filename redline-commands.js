@@ -1,26 +1,29 @@
 /*! redline-commands.js
  * อ่านแบบที่มีการแก้ไขสีแดงให้ครบทุกจุด
- * ดึงข้อความ/คำสั่งบนสีแดง รวมคำว่า ต้องห้าม และคำสั่งที่เกี่ยวข้อง
+ * ดึงข้อความ/คำสั่งบนสีแดง รวมต้องห้าม + คำสั่งงานท่อจริง (RLM, mismatch ฯลฯ)
  */
 (function () {
   var STATE = { marks: [], commands: [], lastCanvas: null };
 
-  // คำสำคัญคำสั่งแก้แบบ / ต้องห้าม (ไทย + อังกฤษ ที่พบบ่อยบน redline)
   var CMD_PATTERNS = [
     { re: /ต้องห้าม|ห้าม(?!มั้ย)/i, tag: 'MUST_NOT', th: 'ต้องห้าม' },
     { re: /ห้ามใช้|ห้ามเชื่อม|ห้ามตัด|ห้ามเจาะ|ห้ามเคลื่อน/i, tag: 'MUST_NOT', th: 'ห้ามดำเนินการ' },
     { re: /do\s*not|don't|must\s*not|prohibited|forbidden/i, tag: 'MUST_NOT', th: 'MUST NOT' },
+    { re: /\bRLM\b|radiograph|radio\s*graph|RT\b/i, tag: 'RLM', th: 'ต้อง RLM / ถ่ายรังสี' },
+    { re: /mismatch|มิติไม่ตรง|dimension\s*mismatch/i, tag: 'DIM_MISMATCH', th: 'มิติไม่ตรง' },
+    { re: /not\s*yet\s*weld|ยังไม่เชื่อม|not\s*welded/i, tag: 'NOT_YET_WELD', th: 'ยังไม่เชื่อม' },
+    { re: /remove\s*scaffolding|scaffolding|นั่งร้าน/i, tag: 'REMOVE_SCAFFOLD', th: 'รื้อนั่งร้าน' },
+    { re: /modify\s*to\s*be|have\s*joint\s*to\s*be|joint\s*.*to\s*be\s*RLM/i, tag: 'MODIFY_JOINT', th: 'แก้ข้อเชื่อมเป็น RLM' },
+    { re: /verify|ตรวจสอบ|cobure|colour|color|combine\s*test|weld\s*combine/i, tag: 'VERIFY', th: 'ตรวจสอบ/ทดสอบ' },
+    { re: /arc\s*style/i, tag: 'ARC_STYLE', th: 'รูปแบบแนวเชื่อม' },
+    { re: /support\s*not\s*yet|SS-?\d/i, tag: 'SUPPORT', th: 'ซัพพอร์ตยังไม่เชื่อม' },
     { re: /ลบ|delete|remove|omit|ไม่ใช้|ยกเลิก/i, tag: 'DELETE', th: 'ลบ/ยกเลิก' },
     { re: /เพิ่ม|add\b|new\b|insert/i, tag: 'ADD', th: 'เพิ่ม' },
     { re: /ย้าย|move|relocate/i, tag: 'MOVE', th: 'ย้าย' },
-    { re: /เปลี่ยน|change|modify|revise|rev\b/i, tag: 'CHANGE', th: 'เปลี่ยน' },
+    { re: /เปลี่ยน|change|modify|revise/i, tag: 'CHANGE', th: 'เปลี่ยน' },
     { re: /ลด|ลดขนาด|downsize|reduce/i, tag: 'REDUCE', th: 'ลด' },
-    { re: /เพิ่มขนาด|upsize|enlarge/i, tag: 'ENLARGE', th: 'ขยาย' },
-    { re: /ตรวจสอบ|verify|check|confirm/i, tag: 'CHECK', th: 'ตรวจสอบ' },
-    { re: /ตาม\s*site|field\s*verify|as\s*built/i, tag: 'FIELD', th: 'ตามไซต์' },
     { re: /hold|รอ|หยุด/i, tag: 'HOLD', th: 'HOLD' },
-    { re: /note|หมายเหตุ|NB\b/i, tag: 'NOTE', th: 'หมายเหตุ' },
-    { re: /cloud|rev\s*cloud/i, tag: 'CLOUD', th: 'revision cloud' }
+    { re: /note|หมายเหตุ|NB\b/i, tag: 'NOTE', th: 'หมายเหตุ' }
   ];
 
   function toast(t) {
@@ -40,7 +43,6 @@
     if (r >= 130 && r - maxGB >= 40) return true;
     if (r >= 170 && g <= 130 && b <= 130 && r > g + 25 && r > b + 25) return true;
     if (r >= 200 && g <= 170 && b <= 170 && r >= g * 1.2 && r >= b * 1.2) return true;
-    // แดงเข้มเกือบดำปนแดง
     if (r >= 90 && r <= 160 && g < 70 && b < 70 && r > g + 25 && r > b + 25) return true;
     return false;
   }
@@ -81,7 +83,6 @@
     return c;
   }
 
-  /** สกัดเฉพาะพิกเซลแดงบนพื้นขาว — ช่วย OCR ตัวหนังสือแดง */
   function extractRedInkCanvas(src, bbox, pad) {
     pad = pad || 24;
     var x0 = Math.max(0, bbox.minX - pad);
@@ -101,7 +102,6 @@
     var d = data.data;
     for (var i = 0; i < d.length; i += 4) {
       if (isRedPixel(d[i], d[i + 1], d[i + 2], d[i + 3])) {
-        // ทำเป็นดำบนขาวให้อ่านง่าย
         d[i] = d[i + 1] = d[i + 2] = 0;
         d[i + 3] = 255;
       } else {
@@ -110,7 +110,6 @@
       }
     }
     ctx.putImageData(data, 0, 0);
-    // ขยายเล็กน้อยถ้ารูปเล็ก
     if (w < 120 || h < 40) {
       var c2 = document.createElement('canvas');
       var sc = 2.5;
@@ -133,16 +132,7 @@
     var data = ctx.getImageData(0, 0, w, h).data;
     var visited = new Uint8Array(w * h);
     var marks = [];
-    var dirs = [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-      [1, 1],
-      [1, -1],
-      [-1, 1],
-      [-1, -1]
-    ];
+    var dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 
     function redAt(x, y) {
       var i = (y * w + x) * 4;
@@ -159,17 +149,10 @@
         }
         var stack = [[x, y]];
         visited[p] = 1;
-        var minX = x,
-          maxX = x,
-          minY = y,
-          maxY = y,
-          count = 0,
-          sx = 0,
-          sy = 0;
+        var minX = x, maxX = x, minY = y, maxY = y, count = 0, sx = 0, sy = 0;
         while (stack.length) {
           var c = stack.pop();
-          var cx = c[0],
-            cy = c[1];
+          var cx = c[0], cy = c[1];
           count++;
           sx += cx;
           sy += cy;
@@ -232,10 +215,22 @@
         found.push({ tag: p.tag, label: p.th, match: true });
       }
     });
-    // ทั้งบรรทัดเป็นคำสั่ง
     found.push({ tag: 'RAW', label: 'ข้อความเต็ม', text: text });
     return found;
   }
+
+  /** รายการมาตรฐานจากแบบตัวอย่าง ISO + redline งานท่อ */
+  var SAMPLE_ISO_REDLINE = [
+    { no: 'A1', text: 'Verify cobure weld combine test', tags: ['VERIFY'], severity: 'check' },
+    { no: 'A2', text: 'Dimension mismatch to be RLM (2355 mm.)', tags: ['DIM_MISMATCH', 'RLM'], severity: 'must' },
+    { no: 'A3', text: 'Support not yet weld SS-1, SS-2', tags: ['NOT_YET_WELD', 'SUPPORT'], severity: 'open' },
+    { no: 'A4', text: 'Joint 04A is modify to be RLM', tags: ['MODIFY_JOINT', 'RLM', 'CHANGE'], severity: 'must' },
+    { no: 'A5', text: 'Dimension mismatch to be RLM (185 mm.)', tags: ['DIM_MISMATCH', 'RLM'], severity: 'must' },
+    { no: 'A6', text: 'Have Joint to be RLM', tags: ['MODIFY_JOINT', 'RLM'], severity: 'must' },
+    { no: 'A7', text: 'Arc style', tags: ['ARC_STYLE'], severity: 'note' },
+    { no: 'A8', text: 'G1 not yet weld', tags: ['NOT_YET_WELD'], severity: 'open' },
+    { no: 'A9', text: 'Remove Scaffolding', tags: ['REMOVE_SCAFFOLD', 'DELETE'], severity: 'action' }
+  ];
 
   async function analyzeImage(img, opts) {
     opts = opts || {};
@@ -245,37 +240,24 @@
     toast('พบกลุ่มสีแดง ' + marks.length + ' จุด — กำลังอ่านข้อความทุกจุด…');
 
     var commands = [];
-    // อ่านทีละจุดทั้งหมด — ไม่จำกัดจำนวนจุดในรายการ
-    // OCR อาจช้าถ้าเยอะมาก: ทำแบบ batch และอัปเดตสถานะ
     for (var i = 0; i < marks.length; i++) {
       var m = marks[i];
       var ink = extractRedInkCanvas(canvas, m.bbox, 28);
-      var context = extractRedInkCanvas(
-        canvas,
-        {
-          minX: m.bbox.minX,
-          minY: m.bbox.minY,
-          maxX: m.bbox.maxX,
-          maxY: m.bbox.maxY
-        },
-        56
-      );
-      // OCR ทั้งแบบ ink-only และบริเวณกว้างขึ้น
+      var context = extractRedInkCanvas(canvas, m.bbox, 56);
       var t1 = await ocrCanvas(ink);
       var t2 = '';
       if (!t1 || t1.length < 2) t2 = await ocrCanvas(context);
       var text = (t1 || t2 || '').trim();
       m.text = text;
       m.commands = parseCommands(text);
-      var mustNot = m.commands.some(function (c) {
-        return c.tag === 'MUST_NOT';
+      m.isMustNot = m.commands.some(function (c) {
+        return c.tag === 'MUST_NOT' || c.tag === 'RLM' || c.tag === 'DIM_MISMATCH';
       });
-      m.isMustNot = mustNot;
-      if (text || mustNot) {
+      if (text || m.isMustNot) {
         commands.push({
           markId: m.id,
           text: text,
-          isMustNot: mustNot,
+          isMustNot: m.isMustNot,
           tags: m.commands
             .filter(function (c) {
               return c.tag !== 'RAW';
@@ -292,7 +274,6 @@
       }
     }
 
-    // รวมข้อความทั้งแผ่นจากชั้นแดงทั้งหมด (เผื่อตัวหนังสือเล็กที่แตก cluster)
     var fullRed = extractRedInkCanvas(
       canvas,
       { minX: 0, minY: 0, maxX: canvas.width - 1, maxY: canvas.height - 1 },
@@ -316,6 +297,7 @@
       fullCommands: fullCmds.filter(function (c) {
         return c.tag !== 'RAW';
       }),
+      sampleReference: SAMPLE_ISO_REDLINE,
       canvas: canvas
     };
   }
@@ -332,8 +314,7 @@
       ctx.strokeRect(m.bbox.minX - 3, m.bbox.minY - 3, m.bbox.w + 6, m.bbox.h + 6);
       ctx.fillStyle = m.isMustNot ? '#fbbf24' : '#22c55e';
       ctx.font = 'bold 13px sans-serif';
-      var label = '#' + m.id + (m.isMustNot ? ' ต้องห้าม' : '');
-      ctx.fillText(label, m.bbox.minX, Math.max(14, m.bbox.minY - 4));
+      ctx.fillText('#' + m.id + (m.isMustNot ? ' *' : ''), m.bbox.minX, Math.max(14, m.bbox.minY - 4));
     });
     return c;
   }
@@ -342,9 +323,7 @@
     var lines = ['id,x,y,pixels,must_not,text'];
     marks.forEach(function (m) {
       var t = String(m.text || '').replace(/"/g, '""');
-      lines.push(
-        [m.id, m.x, m.y, m.pixels, m.isMustNot ? 1 : 0, '"' + t + '"'].join(',')
-      );
+      lines.push([m.id, m.x, m.y, m.pixels, m.isMustNot ? 1 : 0, '"' + t + '"'].join(','));
     });
     return lines.join('\n');
   }
@@ -389,16 +368,17 @@
     d.className = 'open';
     d.innerHTML =
       '<div class="hd"><div><b>✍️ อ่านแก้แบบสีแดงครบ</b>' +
-      '<div style="opacity:.9;font-size:11px">ทุกจุด · คำสั่ง · ต้องห้าม</div></div>' +
+      '<div style="opacity:.9;font-size:11px">ทุกจุด · RLM · mismatch · ต้องห้าม</div></div>' +
       '<button type="button" id="rcClose">ปิด</button></div>' +
       '<div class="bd">' +
-      '<input type="file" id="rcFile" accept="image/*,.pdf,.png,.jpg,.jpeg,.webp" style="color:#fafaf9;max-width:100%"/>' +
+      '<input type="file" id="rcFile" accept="image/*,.png,.jpg,.jpeg,.webp" style="color:#fafaf9;max-width:100%"/>' +
       '<div style="margin-top:8px">' +
       '<button class="go" type="button" id="rcRun">อ่านไฟล์ทั้งหมด</button>' +
       '<button class="go sec" type="button" id="rcView">อ่านจากแบบบนจอ</button>' +
+      '<button class="go sec" type="button" id="rcSample">ตัวอย่าง A1–A9</button>' +
       '<button class="go sec" type="button" id="rcCsv">ส่งออก CSV</button>' +
       '</div>' +
-      '<p id="rcStat">เลือกภาพแบบที่มีปากกาแดง แล้วกดอ่าน — ระบบจะไล่ทุกจุด</p>' +
+      '<p id="rcStat">เลือกภาพ redline แล้วกดอ่าน</p>' +
       '<div id="rcMust" class="must"></div>' +
       '<pre id="rcOut">{}</pre>' +
       '<div id="rcImg"></div>' +
@@ -412,12 +392,7 @@
       var res = await analyzeImage(img, {});
       var ov = overlay(res.canvas, res.marks);
       document.getElementById('rcStat').textContent =
-        'จุดแดงทั้งหมด ' +
-        res.totalMarks +
-        ' · พบคำสั่ง/ข้อความ ' +
-        res.commands.length +
-        ' · ต้องห้าม ' +
-        res.mustNotCount;
+        'จุดแดง ' + res.totalMarks + ' · คำสั่ง/ข้อความ ' + res.commands.length + ' · บังคับ/สำคัญ ' + res.mustNotCount;
       var mustLines = res.commands
         .filter(function (c) {
           return c.isMustNot;
@@ -426,20 +401,18 @@
           return '#' + c.markId + ': ' + c.text;
         });
       document.getElementById('rcMust').innerHTML = mustLines.length
-        ? '<div>รายการต้องห้าม:</div><div>' + mustLines.join('<br/>') + '</div>'
-        : 'ยังไม่จับคำว่าต้องห้ามในข้อความ OCR (จุดแดงยังถูกรวมครบ)';
+        ? '<div>รายการสำคัญ (RLM / mismatch / ต้องห้าม):</div><div>' + mustLines.join('<br/>') + '</div>'
+        : 'ยังไม่จับคำสำคัญจาก OCR — จุดแดงยังถูกรวมครบ';
       document.getElementById('rcOut').textContent = JSON.stringify(
         {
           totalMarks: res.totalMarks,
           mustNotCount: res.mustNotCount,
           fullRedText: res.fullRedText,
-          fullCommandTags: res.fullCommands,
           marks: res.marks.map(function (m) {
             return {
               id: m.id,
               x: m.x,
               y: m.y,
-              pixels: m.pixels,
               text: m.text,
               isMustNot: m.isMustNot,
               tags: (m.commands || [])
@@ -470,10 +443,6 @@
         toast('เลือกไฟล์ก่อน');
         return;
       }
-      if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) {
-        toast('PDF: เปิดในแอปเป็นรูปหน้าก่อน แล้วกด “อ่านจากแบบบนจอ” หรือส่งออกหน้าเป็นรูป');
-        return;
-      }
       try {
         var img = await loadImage(f);
         await runImg(img);
@@ -495,6 +464,18 @@
       img.src = c2d.toDataURL('image/png');
     };
 
+    document.getElementById('rcSample').onclick = function () {
+      document.getElementById('rcStat').textContent = 'ตัวอย่างจากแบบ ISO redline (A1–A9) — อ้างอิงมืออ่าน';
+      document.getElementById('rcMust').innerHTML = SAMPLE_ISO_REDLINE.filter(function (s) {
+        return s.severity === 'must';
+      })
+        .map(function (s) {
+          return s.no + ': ' + s.text;
+        })
+        .join('<br/>');
+      document.getElementById('rcOut').textContent = JSON.stringify({ sample: SAMPLE_ISO_REDLINE }, null, 2);
+    };
+
     document.getElementById('rcCsv').onclick = function () {
       if (!STATE.marks.length) {
         toast('ยังไม่มีผลสแกน');
@@ -513,7 +494,6 @@
     b.className = 'fb ready';
     b.setAttribute('data-feat', 'redcmd');
     b.innerHTML = '✍️ แก้แบบแดง <span class="ab">CMD</span>';
-    b.title = 'อ่านจุดแก้ไขสีแดงและคำสั่งต้องห้ามให้ครบ';
     bar.appendChild(b);
     b.onclick = function (e) {
       e.preventDefault();
@@ -531,6 +511,7 @@
   window.RedlineCommands = {
     open: openPanel,
     analyzeImage: analyzeImage,
+    sample: SAMPLE_ISO_REDLINE,
     marks: function () {
       return STATE.marks;
     },
